@@ -23,3 +23,10 @@ CREATE TABLE IF NOT EXISTS confirmations (
   cree INTEGER NOT NULL,
   PRIMARY KEY (graine, ile)
 );
+
+CREATE TABLE IF NOT EXISTS rapports (
+  ile TEXT NOT NULL,             -- identifiant aleatoire de l'ile
+  contenu TEXT NOT NULL,         -- JSON : journal, meilleure graine, fin du suivi
+  cree INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rapports_ile ON rapports(ile, cree);

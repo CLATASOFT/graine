@@ -154,12 +154,33 @@ d'autre ne voit · <b>confirmée</b> : refaite chez au moins ${MIN_CONFIRMATIONS
 <p class=d>Référence : ${esc(ref)}</p></body></html>`;
 }
 
+// Rapport de fin d'une ile (journal, meilleure graine) : garde les resultats quand la machine est detruite.
+// Lisible seulement par qui connait l'identifiant aleatoire de l'ile.
+async function rapport(req, env) {
+  const t = await req.text();
+  if (t.length > MAX_CORPS) return erreur("rapport trop grand", 413);
+  const c = JSON.parse(t);
+  if (!ileValide(c.ile)) return erreur("ile invalide");
+  const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM rapports WHERE ile = ? AND cree > ?")
+    .bind(c.ile, Date.now() - 3600e3).first();
+  if (n >= 7) return erreur("trop de rapports cette heure-ci", 429);
+  await env.DB.prepare("INSERT INTO rapports (ile, contenu, cree) VALUES (?, ?, ?)").bind(c.ile, t, Date.now()).run();
+  return json({ ok: true });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     try {
       if (req.method === "POST" && url.pathname === "/graines") return await publier(req, env);
       if (req.method === "POST" && url.pathname === "/confirmations") return await confirmer(req, env);
+      if (req.method === "POST" && url.pathname === "/rapports") return await rapport(req, env);
+      if (req.method === "GET" && url.pathname === "/rapports") {
+        const ile = url.searchParams.get("ile");
+        if (!ileValide(ile)) return erreur("ile invalide");
+        const r = await env.DB.prepare("SELECT contenu, cree FROM rapports WHERE ile = ? ORDER BY cree DESC LIMIT 1").bind(ile).first();
+        return r ? new Response(r.contenu, { headers: { "content-type": "application/json; charset=utf-8" } }) : erreur("aucun rapport", 404);
+      }
       if (req.method === "GET" && url.pathname === "/meilleures") {
         const ref = url.searchParams.get("ref");
         if (!idValide(ref)) return erreur("ref invalide");
