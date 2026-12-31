@@ -5,6 +5,29 @@
 A few kilobytes of code that grow a language model, then write their own offspring.
 The model dies every generation; only the seed is passed on. A judge, outside the seed, selects.
 
+## First GPU run (31 Dec 2026)
+One A100-SXM4-80GB, FineWeb-Edu (523 MB training, 5.3 MB measurement, 5.3 MB hidden control), 293 s of growth
+per seed, 3 generations of 7 children, **random mutation only** (no LLM researcher, no critic).
+
+| | bits per byte (measurement) | hidden control | parameters |
+|---|---|---|---|
+| origin seed `g000-00` | 2.1540 | 2.2066 | 13.1 M |
+| best seed `g003-00` | **1.7726 (−17.7 %)** | **1.8238 (−17.3 %)** | 1.1 M |
+
+Lineage of the winner: `g000-00` → `g001-01` (heads 7→5, context 509→491) → `g002-06` (context 491→467)
+→ `g003-00` (heads 5→2, batch 61→67). 22 seeds: 11 measured, 10 cut mid-way, 1 rejected (a mutation pushed
+β1 above 1 and the child died). 1.5 h of GPU, about $3.3 at $2.19/h.
+
+What it shows: the loop works on real hardware — select, cut, measure on hidden text, reproduce — and the
+control score falls with the measurement score, so the lineage is not overfitting. What it does not show:
+the gains here are hyperparameters for a fixed 5-minute budget (a smaller model takes more steps in the same
+time), found by blind mutation. The interesting runs are the next ones, with `--chercheurs claude,soi`.
+
+Reproduce on a rented GPU pod (PyTorch image), one line:
+```bash
+curl -sL https://raw.githubusercontent.com/CLATASOFT/graine/main/lancer.sh | bash
+```
+
 ```
 graine/                 the DNA — everything here can mutate
   genome.md             goal and laws
@@ -77,7 +100,8 @@ python environnement/evolve.py --relais https://graine.clatasoft.com --chercheur
   host island's trusted one. Known limit: fake islands can send fake confirmations; only "official" counts.
 
 ## Status
-Research code, tested end to end at miniature scale on CPU (three generations, three islands, relay, anchor).
+Research code, tested end to end at miniature scale on CPU (three generations, three islands, relay, anchor),
+then on one A100 (above).
 It is an engine to search for training recipes, not a ready-made assistant: the models it grows are small
 until someone gives it serious compute. Contributions of seeds, ideas and GPUs are welcome.
 

@@ -113,6 +113,29 @@ python environnement/evolve.py --relais https://graine.clatasoft.com --chercheur
   `export JUGE_DOCKER_IMAGE=pytorch/pytorch:latest`.
 - Le nombre de générations est celui que tu autorises ; rien ne tourne au-delà.
 
+## Premier essai sur GPU (31/12/2026)
+Un A100-SXM4-80GB, FineWeb-Edu (523 Mo d'entraînement, 5,3 Mo de mesure, 5,3 Mo de contrôle caché), 293 s de
+croissance par graine, 3 générations de 7 filles, **mutation au hasard seulement** (ni chercheur LLM, ni critique).
+
+| | bits par octet (mesure) | contrôle caché | paramètres |
+|---|---|---|---|
+| graine d'origine `g000-00` | 2,1540 | 2,2066 | 13,1 M |
+| meilleure graine `g003-00` | **1,7726 (−17,7 %)** | **1,8238 (−17,3 %)** | 1,1 M |
+
+Lignée de la gagnante : `g000-00` → `g001-01` (têtes 7→5, contexte 509→491) → `g002-06` (contexte 491→467)
+→ `g003-00` (têtes 5→2, lot 61→67). 22 graines : 11 mesurées, 10 coupées à mi-chemin, 1 rejetée (une mutation a
+poussé β1 au-dessus de 1, la fille est morte). 1,5 h de GPU, environ 3,3 $ à 2,19 $/h.
+
+Ce que ça montre : la boucle fonctionne sur du vrai matériel, et le contrôle caché baisse avec la mesure, donc la
+lignée ne s'adapte pas au texte de mesure. Ce que ça ne montre pas : ces gains sont des réglages pour un budget fixe
+de 5 minutes (un modèle plus petit fait plus de pas dans le même temps), trouvés par mutation aveugle. Les essais
+intéressants sont les suivants, avec `--chercheurs claude,soi`.
+
+Relancer sur un pod GPU loué (image PyTorch), en une ligne :
+```bash
+curl -sL https://raw.githubusercontent.com/CLATASOFT/graine/main/lancer.sh | bash
+```
+
 ## Testé (31/12/2026, en miniature sur processeur)
 - Évolution sur 3 générations (budget 31 s) : origine 3,467 bpb (contrôle 3,438) → meilleure fille
   3,140 (contrôle 3,125). Les deux scores baissent ensemble : pas de surajustement.
