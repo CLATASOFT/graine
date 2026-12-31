@@ -1,0 +1,9 @@
+name = "graine-relais"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "graine-relais"
+database_id = "VOTRE_ID_D1"

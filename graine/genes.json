@@ -1,0 +1,18 @@
+{
+  "couches": 7,
+  "tetes": 7,
+  "dim_tete": 61,
+  "mlp": 3,
+  "contexte": 509,
+  "lot": 61,
+  "lr": [3, 997],
+  "beta1": [89, 97],
+  "beta2": [191, 199],
+  "wd": [2, 23],
+  "coupe": [2, 3],
+  "echauffement": 97,
+  "lignes_germe": 2,
+  "taux_mutation": 2,
+  "journal": 101,
+  "hasard": 1009
+}

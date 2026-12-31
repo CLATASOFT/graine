@@ -1,0 +1,8 @@
+archive/
+donnees/
+__pycache__/
+*.pt
+*.log
+ancre_jeton*
+.dev.vars
+.wrangler/

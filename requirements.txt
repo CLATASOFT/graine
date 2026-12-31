@@ -1,0 +1,3 @@
+torch
+numpy
+# optionnels : datasets (FineWeb), anthropic (chercheur api)
