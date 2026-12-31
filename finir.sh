@@ -4,8 +4,15 @@
 set -uo pipefail
 ILE=${ILE:?"donne ILE=<identifiant hexadecimal>"}
 cd /workspace/graine 2>/dev/null || cd ~/graine
+# Le terminal web n'herite pas des variables du pod : on les reprend du processus principal.
+if [ -z "${RUNPOD_API_KEY:-}" ] && [ -r /proc/1/environ ]; then
+  while IFS= read -r -d '' kv; do case "$kv" in RUNPOD_*) export "$kv";; esac; done < /proc/1/environ
+fi
+[ -n "${RUNPOD_API_KEY:-}" ] && runpodctl config --apiKey "$RUNPOD_API_KEY" >/dev/null 2>&1
 if [ -z "${GRAINE_DETACHE:-}" ]; then
   git pull -q || true
+  pkill -f "bash .*/finir.sh" 2>/dev/null || true      # une seule surveillance a la fois
+  echo "Cle RunPod : $([ -n "${RUNPOD_API_KEY:-}" ] && echo presente || echo ABSENTE)   Pod : ${RUNPOD_POD_ID:-INCONNU}"
   echo "Acces RunPod depuis le pod :"; runpodctl get pod "${RUNPOD_POD_ID:-?}" 2>&1 | tail -n 3
   ILE=$ILE GRAINE_DETACHE=1 nohup setsid bash "$PWD/finir.sh" > finir.log 2>&1 < /dev/null &
   echo "OK : a la fin du calcul, le rapport part sur le relais puis le pod se supprime. Suivi : $PWD/finir.log"
