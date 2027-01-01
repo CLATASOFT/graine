@@ -23,6 +23,7 @@ from pathlib import Path
 ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI))
 import critique  # noqa: E402
+import memoire  # noqa: E402
 import juge  # noqa: E402
 import planificateur  # noqa: E402
 import reseau  # noqa: E402
@@ -97,6 +98,10 @@ def main():
                                          "(par defaut : --chercheur seul)")
     a.add_argument("--critique", default="aucune", choices=("aucune", "claude", "api"),
                    help="relecture avant GPU (doublons et syntaxe sont toujours verifies)")
+    a.add_argument("--meta", default="aucune", choices=("aucune", "claude", "api"),
+                   help="meta-agent : relit la memoire des idees et ecrit les lecons (toutes les 3 generations)")
+    a.add_argument("--direction", default="aucune", choices=("aucune", "claude", "api"),
+                   help="planificateur LLM : fixe 1 a 3 pistes par generation, suivies par les chercheurs")
     a.add_argument("--delai", type=int, default=1801, help="secondes max pour que le chercheur reponde")
     a.add_argument("--garder", type=int, default=5, help="nombre de modeles dont on garde les poids")
     a.add_argument("--prix-heure", type=float, default=2.5, help="prix d'une heure de GPU, pour l'estimation")
@@ -139,7 +144,8 @@ def main():
     print(f"Prevu : au plus {n_croissances} croissances de {o.budget:.0f} s -> au plus {heures:.1f} h de GPU, "
           f"soit ~{heures * o.prix_heure:.0f} $ a {o.prix_heure} $/h (moins avec les coupes et les refus). "
           f"Chercheurs autorises : {', '.join(chercheurs)}. Critique : {o.critique}.")
-    if "api" in chercheurs or o.critique == "api":
+    print(f"Memoire des idees : toujours. Meta-agent : {o.meta}. Direction : {o.direction}.")
+    if "api" in chercheurs or "api" in (o.critique, o.meta, o.direction):
         print("Attention : 'api' est facture a l'usage en plus du GPU.")
     if not o.oui and input("Lancer ? [o/N] ").strip().lower() not in ("o", "oui", "y", "yes"):
         sys.exit("Rien n'a ete lance.")
@@ -215,9 +221,17 @@ def main():
         plan = planificateur.planifier(journal, o.enfants, chercheurs, surajustement(journal))
         plans_f = archive / "plans.json"
         plans = json.loads(plans_f.read_text()) if plans_f.exists() else []
-        plans.append({"generation": gen, **plan, "t": time.strftime("%Y-%m-%d %H:%M")})
+        memoire.lecons(archive, journal, gen, None if o.meta == "aucune" else o.meta, o.delai)
+        pistes = memoire.direction(archive, journal, plan, None if o.direction == "aucune" else o.direction,
+                                   o.enfants, o.delai)
+        evitees = memoire.evitees(memoire.graphe(journal))
+        plans.append({"generation": gen, **plan, "pistes": pistes, "t": time.strftime("%Y-%m-%d %H:%M")})
         plans_f.write_text(json.dumps(plans, indent=2, ensure_ascii=False))
         print(f"\n== Generation {gen} - plan : {plan['mode']} - {plan['raison']}", flush=True)
+        for pst in pistes:
+            print(f"   piste : {pst[:200]}", flush=True)
+        if evitees:
+            print(f"   idees evitees (essayees sans aucun gain) : {', '.join(sorted(evitees))[:300]}", flush=True)
         env = {**os.environ, "FORCE_MUTATION": str(plan["force"]), "CONSIGNE_PLAN": plan["consigne"]}
         noms, poids = list(plan["chercheurs"]), list(plan["chercheurs"].values())
         for i in range(o.enfants):
@@ -230,7 +244,11 @@ def main():
             chercheur = rng.choices(noms, weights=poids)[0]
             cid = f"g{gen:03d}-{i:02d}"
             fille = archive / cid
-            hist_txt = historique(journal)
+            hist_txt = memoire.pour_le_chercheur(journal, archive)
+            env_fille = dict(env)
+            if pistes:
+                env_fille["CONSIGNE_PLAN"] = (plan["consigne"] + "\nPISTE A SUIVRE POUR CETTE FILLE : "
+                                              + pistes[i % len(pistes)]).strip()
             hist = archive / "historique.txt"
             hist.write_text(hist_txt)
             cmd = [sys.executable, str(archive / parent["id"] / "reproduce.py"),
@@ -243,7 +261,7 @@ def main():
             entree = {"id": cid, "parent": parent["id"], "autre": autre["id"] if autre else None,
                       "chercheur": chercheur, "plan": plan["mode"], "budget": o.budget}
             try:
-                rp = subprocess.run(cmd, capture_output=True, text=True, timeout=o.delai + 120, env=env)
+                rp = subprocess.run(cmd, capture_output=True, text=True, timeout=o.delai + 120, env=env_fille)
                 echec_repro = None if fille.exists() else (rp.stderr or rp.stdout)[-600:]
             except subprocess.TimeoutExpired:
                 echec_repro = "reproduction hors delai"
@@ -257,6 +275,9 @@ def main():
                 accepte, raison, emp = critique.critiquer(
                     archive / parent["id"], fille, connues, hist_txt,
                     None if o.critique == "aucune" else o.critique, o.delai)
+                deja = [x for x in memoire.idees_de(note) if x in evitees]
+                if accepte and deja:
+                    accepte, raison = False, f"idee deja essayee sans aucun gain : {', '.join(deja)}"
                 entree["empreinte"] = emp
                 if not accepte:
                     r = {"ok": False, "refusee": True, "raison": raison}

@@ -96,7 +96,12 @@ def ecrire(archive, alerte=""):
                          f"<div>{_e(p.get('raison', ''))}</div><div class=d>chercheurs : {_e(part)} · "
                          f"mutation ×{p.get('force')} · croisement {round(p.get('croisement', 0) * 100)} % · "
                          f"exploration {round(p.get('exploration', 0) * 100)} % · coupe à "
-                         f"{round(p.get('coupe', 0.05) * 100)} %</div>")
+                         f"{round(p.get('coupe', 0.05) * 100)} %</div>"
+                         + "".join(f"<div>piste : {_e(x)}</div>" for x in p.get("pistes", [])))
+    lecons_html = ""
+    if (archive / "lecons.md").exists():
+        lignes_l = [l for l in (archive / "lecons.md").read_text().splitlines() if l.strip() and not l.startswith("## ")]
+        lecons_html = "<h2>Leçons</h2>" + "".join(f"<div class=d>{_e(l)}</div>" for l in lignes_l[:23])
     page = f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>La graine — évolution</title>
 <style>body{{font:11px/1.35 system-ui,sans-serif;margin:8px;color:#222;max-width:760px}}
@@ -112,6 +117,7 @@ svg text{{font-size:9px;fill:#888}}</style></head><body>
 par le critique · {compte['rejetee']} rejetées · {gpu_h:.2f} h de GPU</div>
 {f'<div class=alerte>{_e(alerte)}</div>' if alerte else ''}
 {plan_html}
+{lecons_html}
 <h2>Progrès</h2>{_courbe(journal)}
 <h2>Arbre généalogique</h2>{_arbre(journal)}
 <h2>Dernières graines</h2><table><tr class=d><td>graine</td><td>mesure</td><td>contrôle</td><td>ce qui a changé</td></tr>

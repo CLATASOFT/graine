@@ -85,6 +85,15 @@ Le germe contient la graine : à chaque pas, des lignes du lot viennent du texte
 (`lignes_germe`). Le modèle apprend à lire son ADN. Quand une fille écrite par `soi` est acceptée et
 meilleure que son parent, le modèle sait se reproduire : Claude peut passer la main.
 
+## Mémoire : graphe d'idées, leçons, planificateur
+- **Graphe d'idées** (`environnement/memoire.py`, toujours actif) : chaque fille est reliée à l'idée essayée
+  (ex. `tetes:baisse`) et à son issue (gain, perte, coupée, rejetée, refusée). Les chercheurs lisent tout le graphe.
+  Une idée essayée 3 fois sans aucun gain est refusée par le critique avant le GPU.
+- **Leçons** (`--meta claude|api`) : un méta-agent relit le graphe toutes les 3 générations et écrit `archive/lecons.md`.
+  Règles gratuites à chaque génération.
+- **Planificateur** (`--direction claude|api`) : un modèle coûteux fixe 1 à 3 pistes par génération, que les
+  chercheurs suivent. Le score de contrôle caché n'entre jamais dans la mémoire.
+
 ## Le réseau : des îles qui échangent leurs graines
 Relais public : **https://graine.clatasoft.com** (classement mondial). Chaque participant est une île :
 ```bash

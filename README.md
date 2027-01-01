@@ -85,6 +85,15 @@ the model can reproduce itself.
 - **Isolated measurement** — the model runs in a separate process that only receives input bytes, never the expected
   answer nor the measurement file.
 
+## Memory: an idea graph, lessons, and a planner
+- **Idea graph** (`environnement/memoire.py`, always on) — every child is linked to the idea it tried
+  (e.g. `heads:down`) and its outcome: gain, loss, cut mid-way, rejected, refused. Researchers read the whole graph,
+  not just the last children. An idea tried 3 times without a single gain is refused by the critic before any GPU.
+- **Lessons** (`--meta claude|api`) — a meta-agent reads the graph every 3 generations and writes `archive/lecons.md`
+  (what works, what always fails, what crashes, what has not been tried). Free rule-based lessons every generation.
+- **Planner** (`--direction claude|api`) — an expensive model sets 1 to 3 directions per generation; the researchers
+  (`--chercheurs`) write the children along them. The hidden control score never enters the memory.
+
 ## The network: islands that exchange seeds
 Public relay and world ranking: **https://graine.clatasoft.com**
 ```bash
