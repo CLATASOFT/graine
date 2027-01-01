@@ -34,7 +34,7 @@ python -c "import torch; print('torch', torch.__version__, '| GPU :', torch.cuda
 pip install -q numpy datasets
 if [ ! -f donnees/train.bin ]; then
   rm -rf donnees                       # preparation interrompue : on recommence proprement
-  python environnement/prepare.py --fineweb "$MO"
+  python environnement/prepare.py --fineweb "$MO" || [ -f donnees/train.bin ]   # plantage a la fermeture : sans gravite si les fichiers sont ecrits
 fi
 python environnement/evolve.py --graine "$GRAINE" --generations "$GEN" --enfants "$ENFANTS" --budget "$BUDGET" \
   --chercheur aleatoire --prix-heure "$PRIX" --oui

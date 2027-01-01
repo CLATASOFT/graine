@@ -55,3 +55,9 @@ if __name__ == "__main__":
     a.add_argument("--sortie", default="donnees")
     o = a.parse_args()
     ecrire(fineweb(o.fineweb) if o.fineweb else local(o.local), Path(o.sortie))
+    # Les fils de telechargement de `datasets` peuvent planter a la fermeture de Python (core dump) alors que
+    # les fichiers sont deja ecrits : on quitte tout de suite, proprement.
+    import os
+    import sys
+    sys.stdout.flush()
+    os._exit(0)
