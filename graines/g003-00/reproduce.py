@@ -1,7 +1,7 @@
 """reproduce.py - la reproduction : la graine ecrit une graine fille.
 
   python reproduce.py --parent DOSSIER [--autre DOSSIER] --sortie DOSSIER
-                      --chercheur aleatoire|claude|api|soi --journal FICHIER --hasard N --delai S
+                      --chercheur aleatoire|claude|api|soi|memo --journal FICHIER --hasard N --delai S
 
 Chercheurs :
   aleatoire  mutation pure : des genes sautent vers un nombre premier voisin (gratuit)
@@ -35,9 +35,9 @@ def premier(n):
     return True
 
 
-def voisin(n, rng):
+def voisin(n, rng, sens=None):
     sauts = rng.choice((1, 2, 3))
-    sens = rng.choice((-1, 1))
+    sens = sens or rng.choice((-1, 1))
     for _ in range(sauts):
         n += sens
         while n > 2 and not premier(n):
@@ -68,6 +68,47 @@ def muter(genes, rng):
         else:
             g[k] = voisin(g[k], rng)
     return g
+
+
+def diriger(genes, idee, rng):
+    """Mutation dirigee par la memoire : « gene:hausse » ou « gene:baisse » -> un saut de premier voisin."""
+    g = json.loads(json.dumps(genes))
+    m = re.match(r"\s*(\w+):(hausse|baisse)", idee or "")
+    if not m or m.group(1) not in g:
+        return None
+    k, sens = m.group(1), (1 if m.group(2) == "hausse" else -1)
+    if isinstance(g[k], list):
+        g[k][0] = voisin(g[k][0], rng, sens)          # une fraction [a, b] monte ou baisse par son numerateur
+    else:
+        g[k] = voisin(g[k], rng, sens)
+    return g if g != genes else None
+
+
+def echantillonner(parent, invite, limite, fin=b"\n"):
+    """Le modele parent continue le texte `invite`, octet par octet, jusqu'a `fin` ou `limite` octets."""
+    import torch
+    ckpt = parent / "modele.pt"
+    if not ckpt.exists():
+        return ""
+    spec = importlib.util.spec_from_file_location("grow_parent", parent / "grow.py")
+    grow = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(grow)
+    etat = torch.load(ckpt, map_location="cpu")
+    m = grow.construire(etat["genes"], etat["vocab"])
+    m.load_state_dict(etat["poids"])
+    m.eval()
+    T = etat["genes"]["contexte"]
+    idx = list(invite.encode("utf-8", "ignore")[-T:])
+    sortie = []
+    with torch.no_grad():
+        for _ in range(limite):
+            p = torch.softmax(m(torch.tensor([idx[-T:]]))[0, -1], dim=-1)
+            o = int(torch.multinomial(p, 1))
+            if bytes([o]) == fin:
+                break
+            idx.append(o)
+            sortie.append(o)
+    return bytes(sortie).decode("utf-8", "ignore")
 
 
 def croiser(a, b, rng):
@@ -173,7 +214,20 @@ def reproduire(parent, autre, sortie, chercheur, journal, hasard, delai):
     note = f"chercheur {chercheur}"
 
     nouveaux = {}
-    if chercheur != "aleatoire":
+    if chercheur == "memo":
+        # MeMo : questions courtes au modele parent ; la premiere reponse qui nomme une idee dirige la fille
+        for _ in range(7):
+            reponse = echantillonner(parent, "Q: idee prometteuse ? R: ", 97).strip()
+            dirige = diriger(genes, reponse, rng)
+            if dirige:
+                (sortie / "genes.json").write_text(json.dumps(dirige, indent=2) + "\n")
+                diff = [k for k in dirige if dirige[k] != genes.get(k)]
+                note += " (MeMo) - reponse du modele : " + reponse[:61] + " - genes changes : " + ", ".join(
+                    f"{k} {genes.get(k)}->{dirige[k]}" for k in diff)
+                (sortie / "note.md").write_text(note + "\n")
+                return
+        note += " - echec MeMo (reponse inutilisable), mutation pure"
+    elif chercheur != "aleatoire":
         texte = consigne(parent, autre, journal)
         try:
             if chercheur == "claude":
@@ -217,7 +271,7 @@ if __name__ == "__main__":
     a.add_argument("--parent", required=True)
     a.add_argument("--autre")
     a.add_argument("--sortie", required=True)
-    a.add_argument("--chercheur", default="aleatoire", choices=("aleatoire", "claude", "api", "soi"))
+    a.add_argument("--chercheur", default="aleatoire", choices=("aleatoire", "claude", "api", "soi", "memo"))
     a.add_argument("--journal", default="")
     a.add_argument("--hasard", type=int, default=1009)
     a.add_argument("--delai", type=int, default=1801)

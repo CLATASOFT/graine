@@ -29,7 +29,7 @@ import planificateur  # noqa: E402
 import reseau  # noqa: E402
 import tableau  # noqa: E402
 
-CHERCHEURS = ("aleatoire", "claude", "api", "soi")
+CHERCHEURS = ("aleatoire", "claude", "api", "soi", "memo")
 
 
 def charger(archive):
@@ -265,6 +265,10 @@ def main():
                 echec_repro = None if fille.exists() else (rp.stderr or rp.stdout)[-600:]
             except subprocess.TimeoutExpired:
                 echec_repro = "reproduction hors delai"
+            if not echec_repro:
+                memo = memoire.questions_reponses(journal)
+                if memo:                      # MeMo : la fille apprendra la memoire de sa lignee en poussant
+                    (fille / "memoire.md").write_text(memo)
             if echec_repro:
                 r = {"ok": False, "raison": f"reproduction en echec : {echec_repro}"}
                 note = ""

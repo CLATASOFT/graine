@@ -192,3 +192,26 @@ def pour_le_chercheur(journal, archive, n=31):
     return ("MEMOIRE DES IDEES (toutes les filles depuis le debut) :\n" + texte(graphe(journal)) +
             "\n\nLECONS :\n" + (lecons_txt or "(aucune)") +
             "\n\nDERNIERES FILLES :\n" + ("\n".join(dernieres) or "(vide)"))
+
+
+def questions_reponses(journal, taille=11003):
+    """Le corpus MeMo : la memoire de la lignee en questions/reponses courtes, a apprendre par le modele.
+
+    Ecrit dans chaque fille (memoire.md), il entre dans le germe que grow.py melange a l'entrainement :
+    le modele apprend sa memoire en meme temps que la langue, et le chercheur « memo » l'interroge.
+    Seules les idees de genes y figurent (une reponse doit pouvoir diriger une mutation).
+    """
+    g = graphe(journal)
+    bonnes, mauvaises, faits = [], [], []
+    for i, s in g["idees"].items():
+        if i.startswith("code:"):
+            continue
+        faits.append(f"Q: {i} ? R: {s['gain']} gain sur {s['essais']}\n")
+        if s["gain"]:
+            bonnes += [f"Q: idee prometteuse ? R: {i}\n"] * s["gain"]
+        elif s["essais"] >= 2:
+            mauvaises.append(f"Q: idee a eviter ? R: {i}\n")
+    if not bonnes:
+        return ""
+    bloc = "".join(bonnes + mauvaises + faits)
+    return (bloc * max(1, taille // len(bloc)))[:taille]

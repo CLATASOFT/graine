@@ -91,6 +91,12 @@ the model can reproduce itself.
   not just the last children. An idea tried 3 times without a single gain is refused by the critic before any GPU.
 - **Lessons** (`--meta claude|api`) — a meta-agent reads the graph every 3 generations and writes `archive/lecons.md`
   (what works, what always fails, what crashes, what has not been tried). Free rule-based lessons every generation.
+- **Memory as a model (MeMo)** (`--chercheurs memo`) — the idea graph is turned into short question/answer
+  lines (`Q: promising idea ? R: heads:down`) written into each child as `memoire.md`. Because the seed's germ is
+  made of its own files, the model learns its lineage's memory while it learns language. The `memo` researcher
+  then asks the parent model `Q: promising idea ? R:` and its answer steers the mutation — no external LLM.
+  If the answer is unusable the child falls back to blind mutation. Tiny models answer badly; it is built to
+  improve as the seed grows.
 - **Planner** (`--direction claude|api`) — an expensive model sets 1 to 3 directions per generation; the researchers
   (`--chercheurs`) write the children along them. The hidden control score never enters the memory.
 

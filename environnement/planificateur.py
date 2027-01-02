@@ -36,7 +36,7 @@ def _releve(journal):
     par_id = {e["id"]: e for e in journal}
     for e in journal:
         p = par_id.get(e.get("parent"))
-        if (e.get("chercheur") == "soi" and e.get("ok") and p and p.get("ok") and e["bpb"] < p["bpb"]
+        if (e.get("chercheur") in ("soi", "memo") and e.get("ok") and p and p.get("ok") and e["bpb"] < p["bpb"]
                 and "mutation pure" not in (e.get("note") or "")):
             return e["id"]
     return None
@@ -46,7 +46,7 @@ def planifier(journal, enfants, chercheurs, alerte=""):
     plan = dict(NORMAL)
     # Avant la releve, le modele n'ecrit qu'une petite part des filles : assez pour detecter le jour ou il
     # sait se reproduire, sans perdre de temps sur des filles qui retomberont presque toutes sur la mutation.
-    poids = {c: (0.25 if c == "soi" else 1.0) for c in chercheurs}
+    poids = {c: (0.25 if c in ("soi", "memo") else 1.0) for c in chercheurs}
     recents = journal[-enfants:] if enfants else []
     echecs = sum(1 for e in recents if not e.get("ok") and not e.get("refusee"))
     depuis = _depuis_meilleur(journal)
@@ -57,8 +57,10 @@ def planifier(journal, enfants, chercheurs, alerte=""):
                     raison="la meilleure graine progresse sur la mesure mais recule sur le controle cache ; "
                            "pression de selection reduite. Renouvelle le texte de mesure (nouveau dossier "
                            "prepare.py) si l'alerte persiste.")
-    elif releve and "soi" in poids:
-        poids["soi"] = 3.0
+    elif releve and ("soi" in poids or "memo" in poids):
+        for c in ("soi", "memo"):
+            if c in poids:
+                poids[c] = 3.0
         plan.update(mode="releve", raison=f"le modele a deja ecrit seul une fille meilleure ({releve}) : "
                                           "il ecrit maintenant la majorite des filles.")
     elif recents and echecs * 2 > len(recents):

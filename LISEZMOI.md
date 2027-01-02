@@ -91,6 +91,11 @@ meilleure que son parent, le modèle sait se reproduire : Claude peut passer la 
   Une idée essayée 3 fois sans aucun gain est refusée par le critique avant le GPU.
 - **Leçons** (`--meta claude|api`) : un méta-agent relit le graphe toutes les 3 générations et écrit `archive/lecons.md`.
   Règles gratuites à chaque génération.
+- **La mémoire dans le modèle (MeMo)** (`--chercheurs memo`) : le graphe d'idées devient de courtes
+  questions/réponses (`Q: idee prometteuse ? R: tetes:baisse`) écrites dans chaque fille (`memoire.md`). Le germe de
+  la graine étant fait de ses propres fichiers, le modèle apprend la mémoire de sa lignée en apprenant la langue.
+  Le chercheur `memo` interroge le modèle parent et sa réponse dirige la mutation, sans LLM extérieur. Réponse
+  inutilisable : retour à la mutation aveugle. Un petit modèle répond mal ; c'est fait pour s'améliorer avec la graine.
 - **Planificateur** (`--direction claude|api`) : un modèle coûteux fixe 1 à 3 pistes par génération, que les
   chercheurs suivent. Le score de contrôle caché n'entre jamais dans la mémoire.
 
